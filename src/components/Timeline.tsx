@@ -70,10 +70,10 @@ function LocationIndex({ onSelect }: { onSelect: (description: string) => void }
   }
 
   return (
-    <ul className="location-list">
+    <ul className="location-grid">
       {views.map(({ description, location, thumb, alt }) => (
         <li key={description}>
-          <button className="location-item" onClick={() => onSelect(description)}>
+          <button className="location-card" onClick={() => onSelect(description)} title={alt}>
             <img className="location-thumb" src={thumb} alt={alt} loading="lazy" />
             <span className="location-text">
               <span className="location-name">{description}</span>
