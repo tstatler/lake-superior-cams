@@ -37,18 +37,24 @@ function LocationIndex({ onSelect }: { onSelect: (description: string) => void }
   })
 
   // One list entry per distinct alt-text view description, tagged with its
-  // location and sorted by location so a place's views sit together.
+  // location and sorted by location so a place's views sit together. The feed
+  // is newest-first, so the first entry seen per description is its most recent
+  // image — used as the thumbnail.
   const views = useMemo(() => {
-    const byDescription = new Map<string, string>()
+    const byDescription = new Map<string, { location: string; thumb: string; alt: string }>()
     for (const item of data?.feed ?? []) {
       if (item.reason) continue
       const entry: Entry | null = toEntry(item)
       if (entry && !byDescription.has(entry.description)) {
-        byDescription.set(entry.description, entry.location)
+        byDescription.set(entry.description, {
+          location: entry.location,
+          thumb: entry.image.thumb,
+          alt: entry.image.alt,
+        })
       }
     }
     return [...byDescription.entries()]
-      .map(([description, location]) => ({ description, location }))
+      .map(([description, info]) => ({ description, ...info }))
       .sort(
         (a, b) =>
           a.location.localeCompare(b.location) || a.description.localeCompare(b.description),
@@ -65,11 +71,14 @@ function LocationIndex({ onSelect }: { onSelect: (description: string) => void }
 
   return (
     <ul className="location-list">
-      {views.map(({ description, location }) => (
+      {views.map(({ description, location, thumb, alt }) => (
         <li key={description}>
           <button className="location-item" onClick={() => onSelect(description)}>
-            <span className="location-name">{description}</span>
-            <span className="location-sub">{location}</span>
+            <img className="location-thumb" src={thumb} alt={alt} loading="lazy" />
+            <span className="location-text">
+              <span className="location-name">{description}</span>
+              <span className="location-sub">{location}</span>
+            </span>
           </button>
         </li>
       ))}
