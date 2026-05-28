@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import {
   AppBskyEmbedImages,
   AppBskyEmbedRecordWithMedia,
@@ -67,10 +67,13 @@ function groupImagesByLocation(feed: AppBskyFeedDefs.FeedViewPost[]) {
 const FEED_ACTOR = 'lake-superior.live'
 
 export function Timeline() {
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['author-feed', FEED_ACTOR],
-    queryFn: () => getAuthorFeed(FEED_ACTOR),
-  })
+  const { data, isLoading, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ['author-feed', FEED_ACTOR],
+      queryFn: ({ pageParam }) => getAuthorFeed(FEED_ACTOR, pageParam),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.cursor,
+    })
 
   if (isLoading) return <p className="status">Loading timeline…</p>
   if (isError) {
@@ -78,8 +81,8 @@ export function Timeline() {
   }
 
   // Author feeds include reposts (other people's posts). Drop those so we
-  // only group images authored by FEED_ACTOR.
-  const posts = data?.feed.filter((item) => !item.reason) ?? []
+  // only group images authored by FEED_ACTOR. Flatten across loaded pages.
+  const posts = (data?.pages.flatMap((page) => page.feed) ?? []).filter((item) => !item.reason)
   const groups = groupImagesByLocation(posts)
 
   if (groups.length === 0) {
@@ -102,6 +105,15 @@ export function Timeline() {
           </div>
         </section>
       ))}
+      {hasNextPage && (
+        <button
+          className="load-more"
+          onClick={() => fetchNextPage()}
+          disabled={isFetchingNextPage}
+        >
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </button>
+      )}
     </div>
   )
 }
