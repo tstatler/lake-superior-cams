@@ -3,7 +3,6 @@ import {
   AppBskyEmbedImages,
   AppBskyEmbedRecordWithMedia,
   AppBskyFeedDefs,
-  AppBskyFeedPost,
 } from '@atproto/api'
 import { getAuthorFeed } from '../lib/feed'
 
@@ -17,22 +16,19 @@ function getImages(embed: AppBskyFeedDefs.PostView['embed']): AppBskyEmbedImages
   return []
 }
 
-// Post text is formatted "Current* conditions near <LOCATION>:" — pull the
-// location out so we can group images by where they were taken.
-const LOCATION_RE = /near\s+(.+?):/i
-const UNKNOWN_LOCATION = 'Unknown location'
+// Alt text is "<stable view description> // Image captured at: ... // <weather>".
+// The leading description (location + view direction) is what repeats across
+// snapshots of the same webcam; the metadata after the first divider changes
+// every post. Group on the description so repeated views cluster together.
+const ALT_DIVIDER = ' // '
+const UNLABELED = 'Unlabeled'
 
-function parseLocation(text: string): string {
-  return text.match(LOCATION_RE)?.[1]?.trim() || UNKNOWN_LOCATION
+function altDescription(alt: string): string {
+  const description = alt.split(ALT_DIVIDER)[0]?.trim()
+  return description || UNLABELED
 }
 
-function getPostText(post: AppBskyFeedDefs.PostView): string {
-  return AppBskyFeedPost.isRecord(post.record) && typeof post.record.text === 'string'
-    ? post.record.text
-    : ''
-}
-
-interface LocatedImage {
+interface GroupedImage {
   image: AppBskyEmbedImages.ViewImage
   /** Source post URI + index, for a stable React key. */
   key: string
@@ -40,27 +36,26 @@ interface LocatedImage {
   indexedAt: string
 }
 
-/** Group every post's images by parsed location, newest image first per group. */
-function groupImagesByLocation(feed: AppBskyFeedDefs.FeedViewPost[]) {
-  const groups = new Map<string, LocatedImage[]>()
+/** Group every post's images by alt-text description, newest image first per group. */
+function groupImagesByAltText(feed: AppBskyFeedDefs.FeedViewPost[]) {
+  const groups = new Map<string, GroupedImage[]>()
 
   for (const item of feed) {
     const images = getImages(item.post.embed)
-    if (images.length === 0) continue
-    const location = parseLocation(getPostText(item.post))
-    const bucket = groups.get(location) ?? []
-    images.forEach((image, i) =>
-      bucket.push({ image, key: `${item.post.uri}-${i}`, indexedAt: item.post.indexedAt }),
-    )
-    groups.set(location, bucket)
+    images.forEach((image, i) => {
+      const description = altDescription(image.alt)
+      const bucket = groups.get(description) ?? []
+      bucket.push({ image, key: `${item.post.uri}-${i}`, indexedAt: item.post.indexedAt })
+      groups.set(description, bucket)
+    })
   }
 
   return [...groups.entries()]
-    .map(([location, images]) => ({
-      location,
+    .map(([description, images]) => ({
+      description,
       images: images.sort((a, b) => b.indexedAt.localeCompare(a.indexedAt)),
     }))
-    .sort((a, b) => a.location.localeCompare(b.location))
+    .sort((a, b) => a.description.localeCompare(b.description))
 }
 
 // Only show posts from this one account.
@@ -83,7 +78,7 @@ export function Timeline() {
   // Author feeds include reposts (other people's posts). Drop those so we
   // only group images authored by FEED_ACTOR. Flatten across loaded pages.
   const posts = (data?.pages.flatMap((page) => page.feed) ?? []).filter((item) => !item.reason)
-  const groups = groupImagesByLocation(posts)
+  const groups = groupImagesByAltText(posts)
 
   if (groups.length === 0) {
     return <p className="status">No images to show yet.</p>
@@ -92,9 +87,9 @@ export function Timeline() {
   return (
     <div className="timeline">
       {groups.map((group) => (
-        <section key={group.location} className="location-group">
+        <section key={group.description} className="location-group">
           <h2 className="location-heading">
-            {group.location} <span className="location-count">({group.images.length})</span>
+            {group.description} <span className="location-count">({group.images.length})</span>
           </h2>
           <div className="post-images">
             {group.images.map(({ image, key }) => (
