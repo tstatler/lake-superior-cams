@@ -1,6 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { AppBskyFeedDefs, AppBskyFeedPost } from '@atproto/api'
+import {
+  AppBskyEmbedImages,
+  AppBskyEmbedRecordWithMedia,
+  AppBskyFeedDefs,
+  AppBskyFeedPost,
+} from '@atproto/api'
 import { getAuthorFeed } from '../lib/feed'
+
+// Pull rendered image views out of a post's hydrated embed, if any.
+// Images can be a top-level images embed or nested under recordWithMedia.
+function getImages(embed: AppBskyFeedDefs.PostView['embed']): AppBskyEmbedImages.ViewImage[] {
+  if (AppBskyEmbedImages.isView(embed)) return embed.images
+  if (AppBskyEmbedRecordWithMedia.isView(embed) && AppBskyEmbedImages.isView(embed.media)) {
+    return embed.media.images
+  }
+  return []
+}
 
 function PostView({ item }: { item: AppBskyFeedDefs.FeedViewPost }) {
   const post = item.post
@@ -10,6 +25,7 @@ function PostView({ item }: { item: AppBskyFeedDefs.FeedViewPost }) {
     AppBskyFeedPost.isRecord(post.record) && typeof post.record.text === 'string'
       ? post.record.text
       : ''
+  const images = getImages(post.embed)
 
   return (
     <article className="post">
@@ -19,6 +35,15 @@ function PostView({ item }: { item: AppBskyFeedDefs.FeedViewPost }) {
         <span className="handle">@{author.handle}</span>
       </header>
       <p className="post-text">{text}</p>
+      {images.length > 0 && (
+        <div className="post-images">
+          {images.map((img) => (
+            <a key={img.fullsize} href={img.fullsize} target="_blank" rel="noreferrer">
+              <img className="post-image" src={img.thumb} alt={img.alt} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
       <footer className="post-stats">
         <span>♻ {post.repostCount ?? 0}</span>
         <span>♡ {post.likeCount ?? 0}</span>
