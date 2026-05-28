@@ -87,6 +87,23 @@
   white-space: pre-wrap;
 }
 
+.location-group {
+  margin-bottom: 1.75rem;
+}
+
+.location-heading {
+  font-size: 1.1rem;
+  margin: 0 0 0.6rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid #8884;
+}
+
+.location-count {
+  font-weight: 400;
+  opacity: 0.5;
+  font-size: 0.85rem;
+}
+
 .post-images {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
