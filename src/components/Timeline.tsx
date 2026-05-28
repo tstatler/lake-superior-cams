@@ -28,15 +28,55 @@ function altDescription(alt: string): string {
   return description || UNLABELED
 }
 
+// Alt text embeds the capture time as "Image captured at: 2026-05-28 15:18:03 UTC".
+// We grab that "YYYY-MM-DD HH:MM:SS" stamp — it sorts chronologically as a
+// string and is what we want to label each image with, so the group reads as
+// a time series. Falls back to the post's indexedAt when absent.
+const CAPTURE_RE = /Image captured at:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/i
+
+function captureStamp(alt: string, fallbackISO: string): string {
+  const match = alt.match(CAPTURE_RE)?.[1]
+  // Normalize the ISO fallback to the same "YYYY-MM-DD HH:MM:SS" shape so the
+  // two formats sort consistently against each other within a group.
+  return match ?? fallbackISO.replace('T', ' ').slice(0, 19)
+}
+
 interface GroupedImage {
   image: AppBskyEmbedImages.ViewImage
   /** Source post URI + index, for a stable React key. */
   key: string
-  /** ISO timestamp of the source post, newest-first sorting within a group. */
-  indexedAt: string
+  /** "YYYY-MM-DD HH:MM:SS" capture time — sortable and displayable. */
+  stamp: string
 }
 
-/** Group every post's images by alt-text description, newest image first per group. */
+/** Hours away from local noon — used to pick a consistent daylight frame per day. */
+function noonDistance(stamp: string): number {
+  const hour = Number(stamp.slice(11, 13))
+  return Number.isNaN(hour) ? 24 : Math.abs(hour - 12)
+}
+
+/**
+ * Down-sample to one image per UTC calendar day, keeping the frame nearest noon
+ * so the resulting time-lapse uses consistent daylight across days. Returns the
+ * kept frames oldest-to-newest.
+ */
+function oneImagePerDay(images: GroupedImage[]): GroupedImage[] {
+  const byDay = new Map<string, GroupedImage>()
+  for (const img of images) {
+    const day = img.stamp.slice(0, 10)
+    const current = byDay.get(day)
+    if (!current || noonDistance(img.stamp) < noonDistance(current.stamp)) {
+      byDay.set(day, img)
+    }
+  }
+  return [...byDay.values()].sort((a, b) => a.stamp.localeCompare(b.stamp))
+}
+
+/**
+ * Group every post's images by alt-text description (a fixed webcam view), then
+ * down-sample each group to one frame per day so it reads as a seasonal
+ * time-lapse of that one spot rather than thousands of intra-day snapshots.
+ */
 function groupImagesByAltText(feed: AppBskyFeedDefs.FeedViewPost[]) {
   const groups = new Map<string, GroupedImage[]>()
 
@@ -45,7 +85,11 @@ function groupImagesByAltText(feed: AppBskyFeedDefs.FeedViewPost[]) {
     images.forEach((image, i) => {
       const description = altDescription(image.alt)
       const bucket = groups.get(description) ?? []
-      bucket.push({ image, key: `${item.post.uri}-${i}`, indexedAt: item.post.indexedAt })
+      bucket.push({
+        image,
+        key: `${item.post.uri}-${i}`,
+        stamp: captureStamp(image.alt, item.post.indexedAt),
+      })
       groups.set(description, bucket)
     })
   }
@@ -53,7 +97,7 @@ function groupImagesByAltText(feed: AppBskyFeedDefs.FeedViewPost[]) {
   return [...groups.entries()]
     .map(([description, images]) => ({
       description,
-      images: images.sort((a, b) => b.indexedAt.localeCompare(a.indexedAt)),
+      images: oneImagePerDay(images),
     }))
     .sort((a, b) => a.description.localeCompare(b.description))
 }
@@ -92,10 +136,13 @@ export function Timeline() {
             {group.description} <span className="location-count">({group.images.length})</span>
           </h2>
           <div className="post-images">
-            {group.images.map(({ image, key }) => (
-              <a key={key} href={image.fullsize} target="_blank" rel="noreferrer">
-                <img className="post-image" src={image.thumb} alt={image.alt} loading="lazy" />
-              </a>
+            {group.images.map(({ image, key, stamp }) => (
+              <figure key={key} className="timelapse-frame">
+                <a href={image.fullsize} target="_blank" rel="noreferrer">
+                  <img className="post-image" src={image.thumb} alt={image.alt} loading="lazy" />
+                </a>
+                <figcaption className="capture-stamp">{stamp.slice(0, 10)}</figcaption>
+              </figure>
             ))}
           </div>
         </section>
