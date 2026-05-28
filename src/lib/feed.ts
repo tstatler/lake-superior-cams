@@ -29,12 +29,13 @@ export async function getAuthorFeed(actor: string, cursor?: string, limit = 30) 
 }
 
 /**
- * Build a one-image-per-month time-lapse for a single location.
+ * Build a one-image-per-month time-lapse for a single webcam view (keyed by the
+ * alt-text description).
  *
- * The author feed is time-ordered and dense (each location cycles roughly once
+ * The author feed is time-ordered and dense (each view cycles roughly once
  * every ~14h), so paging back a whole year would take ~170 requests. Instead we
  * exploit the cursor being a timestamp: jump straight to the middle of each
- * target month with one request apiece (~12 total), grab that location's posts
+ * target month with one request apiece (~12 total), grab that view's posts
  * landing in the month, and keep the frame nearest noon for consistent daylight.
  *
  * `months` are "YYYY-MM" strings; returns the found frames in the same order
@@ -42,7 +43,7 @@ export async function getAuthorFeed(actor: string, cursor?: string, limit = 30) 
  */
 export async function getMonthlyTimelapse(
   actor: string,
-  location: string,
+  description: string,
   months: string[],
 ): Promise<Entry[]> {
   const frames = await Promise.all(
@@ -59,7 +60,7 @@ export async function getMonthlyTimelapse(
         .filter((item) => !item.reason)
         .map(toEntry)
         .filter((e): e is Entry => e !== null)
-        .filter((e) => e.location === location && e.stamp.slice(0, 7) === month)
+        .filter((e) => e.description === description && e.stamp.slice(0, 7) === month)
       if (candidates.length === 0) return null
       return candidates.reduce((best, e) =>
         noonDistance(e.stamp) < noonDistance(best.stamp) ? e : best,

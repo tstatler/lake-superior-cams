@@ -29,51 +29,47 @@ function lastTwelveMonths(): string[] {
   return months
 }
 
-/**
- * Shorten a location to just the place (dropping the ", ST" suffix) when that
- * short form is unambiguous. "Grand Marais" exists in both MN and MI, so those
- * keep their state.
- */
-function makeAbbreviator(locations: string[]): (location: string) => string {
-  const place = (l: string) => l.split(',')[0]!.trim()
-  const counts = new Map<string, number>()
-  for (const l of locations) counts.set(place(l), (counts.get(place(l)) ?? 0) + 1)
-  return (l) => ((counts.get(place(l)) ?? 0) > 1 ? l : place(l))
-}
-
-function LocationIndex({ onSelect }: { onSelect: (location: string) => void }) {
-  // One page is plenty to enumerate locations — each appears several times in
-  // 100 posts.
+function LocationIndex({ onSelect }: { onSelect: (description: string) => void }) {
+  // One page is plenty to enumerate views — each appears several times in 100 posts.
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['feed-head', FEED_ACTOR],
     queryFn: () => getAuthorFeed(FEED_ACTOR, undefined, 100),
   })
 
-  const locations = useMemo(() => {
-    const entries = (data?.feed ?? [])
-      .filter((item) => !item.reason)
-      .map(toEntry)
-      .filter((e): e is Entry => e !== null)
-    const set = new Set(entries.map((e) => e.location))
-    return [...set].sort((a, b) => a.localeCompare(b))
+  // One list entry per distinct alt-text view description, tagged with its
+  // location and sorted by location so a place's views sit together.
+  const views = useMemo(() => {
+    const byDescription = new Map<string, string>()
+    for (const item of data?.feed ?? []) {
+      if (item.reason) continue
+      const entry: Entry | null = toEntry(item)
+      if (entry && !byDescription.has(entry.description)) {
+        byDescription.set(entry.description, entry.location)
+      }
+    }
+    return [...byDescription.entries()]
+      .map(([description, location]) => ({ description, location }))
+      .sort(
+        (a, b) =>
+          a.location.localeCompare(b.location) || a.description.localeCompare(b.description),
+      )
   }, [data])
-
-  const abbreviate = useMemo(() => makeAbbreviator(locations), [locations])
 
   if (isLoading) return <p className="status">Loading…</p>
   if (isError) {
     return <p className="status error">Failed to load feed: {(error as Error).message}</p>
   }
-  if (locations.length === 0) {
-    return <p className="status">No locations to show yet.</p>
+  if (views.length === 0) {
+    return <p className="status">No views to show yet.</p>
   }
 
   return (
     <ul className="location-list">
-      {locations.map((location) => (
-        <li key={location}>
-          <button className="location-item" onClick={() => onSelect(location)}>
-            <span className="location-name">{abbreviate(location)}</span>
+      {views.map(({ description, location }) => (
+        <li key={description}>
+          <button className="location-item" onClick={() => onSelect(description)}>
+            <span className="location-name">{description}</span>
+            <span className="location-sub">{location}</span>
           </button>
         </li>
       ))}
@@ -81,31 +77,41 @@ function LocationIndex({ onSelect }: { onSelect: (location: string) => void }) {
   )
 }
 
-function LocationTimelapse({ location, onBack }: { location: string; onBack: () => void }) {
+function LocationTimelapse({
+  description,
+  onBack,
+}: {
+  description: string
+  onBack: () => void
+}) {
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['monthly', FEED_ACTOR, location],
-    queryFn: () => getMonthlyTimelapse(FEED_ACTOR, location, lastTwelveMonths()),
+    queryKey: ['monthly', FEED_ACTOR, description],
+    queryFn: () => getMonthlyTimelapse(FEED_ACTOR, description, lastTwelveMonths()),
   })
 
   return (
     <div>
       <button className="back" onClick={onBack}>
-        ← All locations
+        ← All views
       </button>
-      <h2 className="location-heading">{location}</h2>
+      <h2 className="location-heading">{description}</h2>
       {isLoading && <p className="status">Building the past year…</p>}
       {isError && (
         <p className="status error">Failed to load history: {(error as Error).message}</p>
       )}
-      {data && data.length === 0 && (
-        <p className="status">No images found for this location.</p>
-      )}
+      {data && data.length === 0 && <p className="status">No images found for this view.</p>}
       {data && data.length > 0 && (
         <div className="post-images">
           {data.map(({ uri, image, stamp }) => (
             <figure key={uri} className="timelapse-frame">
               <a href={image.fullsize} target="_blank" rel="noreferrer">
-                <img className="post-image" src={image.thumb} alt={image.alt} loading="lazy" />
+                <img
+                  className="post-image"
+                  src={image.thumb}
+                  alt={image.alt}
+                  title={image.alt}
+                  loading="lazy"
+                />
               </a>
               <figcaption className="capture-stamp">{formatMonth(stamp)}</figcaption>
             </figure>
@@ -122,7 +128,7 @@ export function Timeline() {
   return (
     <div className="timeline">
       {selected ? (
-        <LocationTimelapse location={selected} onBack={() => setSelected(null)} />
+        <LocationTimelapse description={selected} onBack={() => setSelected(null)} />
       ) : (
         <LocationIndex onSelect={setSelected} />
       )}

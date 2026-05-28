@@ -106,10 +106,10 @@
 .location-item {
   width: 100%;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.2rem;
   padding: 0.7rem 0.9rem;
-  font-size: 1rem;
+  font-size: 0.95rem;
   text-align: left;
   border: 1px solid #8884;
   border-radius: 8px;
@@ -125,6 +125,11 @@
 
 .location-name {
   font-weight: 500;
+}
+
+.location-sub {
+  font-size: 0.8rem;
+  opacity: 0.55;
 }
 
 .location-count {
