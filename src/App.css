@@ -87,10 +87,6 @@
   white-space: pre-wrap;
 }
 
-.location-group {
-  margin-bottom: 1.75rem;
-}
-
 .location-heading {
   font-size: 1.1rem;
   margin: 0 0 0.6rem;
@@ -98,10 +94,58 @@
   border-bottom: 1px solid #8884;
 }
 
+.location-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.location-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.9rem;
+  font-size: 1rem;
+  text-align: left;
+  border: 1px solid #8884;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.location-item:hover {
+  border-color: #8888;
+  background: #8881;
+}
+
+.location-name {
+  font-weight: 500;
+}
+
 .location-count {
   font-weight: 400;
   opacity: 0.5;
   font-size: 0.85rem;
+}
+
+.back {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  padding: 0;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.back:hover {
+  opacity: 1;
 }
 
 .post-images {
