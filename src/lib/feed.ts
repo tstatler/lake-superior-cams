@@ -14,3 +14,15 @@ export async function getTimeline(cursor?: string, limit = 30) {
     cursor: res.data.cursor,
   }
 }
+
+/**
+ * Fetch a single account's posts. `actor` is a handle (e.g. "alice.bsky.social")
+ * or DID. `cursor` paginates; returns the next cursor (undefined when exhausted).
+ */
+export async function getAuthorFeed(actor: string, cursor?: string, limit = 30) {
+  const res = await agent.getAuthorFeed({ actor, cursor, limit })
+  return {
+    feed: res.data.feed,
+    cursor: res.data.cursor,
+  }
+}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { AppBskyFeedDefs, AppBskyFeedPost } from '@atproto/api'
-import { getTimeline } from '../lib/feed'
+import { getAuthorFeed } from '../lib/feed'
 
 function PostView({ item }: { item: AppBskyFeedDefs.FeedViewPost }) {
   const post = item.post
@@ -28,10 +28,13 @@ function PostView({ item }: { item: AppBskyFeedDefs.FeedViewPost }) {
   )
 }
 
+// Only show posts from this one account.
+const FEED_ACTOR = 'lake-superior.live'
+
 export function Timeline() {
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['timeline'],
-    queryFn: () => getTimeline(),
+    queryKey: ['author-feed', FEED_ACTOR],
+    queryFn: () => getAuthorFeed(FEED_ACTOR),
   })
 
   if (isLoading) return <p className="status">Loading timeline…</p>
@@ -39,10 +42,14 @@ export function Timeline() {
     return <p className="status error">Failed to load timeline: {(error as Error).message}</p>
   }
 
+  // Author feeds include reposts (other people's posts). Drop those so we
+  // only show content authored by FEED_ACTOR.
+  const posts = data?.feed.filter((item) => !item.reason) ?? []
+
   return (
     <div className="timeline">
-      {data?.feed.map((item) => (
-        <PostView key={`${item.post.uri}-${item.reason?.$type ?? 'post'}`} item={item} />
+      {posts.map((item) => (
+        <PostView key={item.post.uri} item={item} />
       ))}
     </div>
   )
